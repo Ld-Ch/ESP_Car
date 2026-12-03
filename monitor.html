@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Device State Monitor</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #121212;
+      color: #fff;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+    }
+    main { text-align: center; padding: 24px; }
+    #state { font-size: 2.5rem; margin: 16px 0; }
+    #status { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Worker State</h1>
+    <div id="state">Loading…</div>
+    <div id="lastUpdated">State last changed: Waiting for first reading…</div>
+    <div id="status" style="margin-top: 20px">Connecting…</div>
+  </main>
+
+    <script>
+      const WORKER_URL = "https://esp-car.anhenikk-a-cloudflare-9bd.workers.dev";
+      const API_KEY = "simplepass";
+      const POLL_INTERVAL_MS = 5000;
+
+      const stateLabel = document.getElementById("state");
+      const statusLabel = document.getElementById("status");
+      const lastUpdatedLabel = document.getElementById("lastUpdated");
+
+      let previousState = null;
+
+      async function refreshState() {
+        try {
+          const response = await fetch(
+            `${WORKER_URL}/status?key=${encodeURIComponent(API_KEY)}&t=${Date.now()}`,
+            { cache: "no-store" }
+          );
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const state = (await response.text()).trim() || "Unknown";
+          const now = new Date().toLocaleTimeString();
+
+          stateLabel.textContent = state;
+
+          if (state !== previousState) {
+            lastUpdatedLabel.textContent = `State last changed: ${now}`;
+            previousState = state;
+          }
+
+          statusLabel.textContent = `Updated: ${now}`;
+        } catch (error) {
+          statusLabel.textContent = `Could not read state: ${error.message}`;
+        }
+      }
+
+      refreshState();
+      setInterval(refreshState, POLL_INTERVAL_MS);
+    </script>
+</body>
+</html>
