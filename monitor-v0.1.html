@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Device State Monitor</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #121212;
+      color: #fff;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+    }
+    main {
+      text-align: center;
+      padding: 24px;
+      display: grid;
+      gap: 20px;
+      width: min(100%, 420px);
+    }
+    .card {
+      background: #1c1f26;
+      border: 1px solid #2d333f;
+      border-radius: 16px;
+      padding: 20px;
+    }
+    h1, h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .value {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin: 12px 0;
+    }
+    .value.on { color: #38b982; }
+    .value.off { color: #94a3b8; }
+    .changed {
+      font-size: 0.9rem;
+      color: #94a3b8;
+    }
+    #status {
+      color: #94a3b8;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="card">
+      <h1>Worker State</h1>
+      <div id="state" class="value">Loading…</div>
+      <div id="lastUpdated" class="changed">State last changed: Waiting for first reading…</div>
+    </div>
+
+    <div class="card">
+      <h2>Toggle State (Direction)</h2>
+      <div id="toggleState" class="value">Loading…</div>
+      <div id="toggleLastUpdated" class="changed">Toggle last changed: Waiting for first reading…</div>
+    </div>
+
+    <div id="status">Connecting…</div>
+  </main>
+
+  <script>
+    const WORKER_URL = "https://esp-car.anhenikk-a-cloudflare-9bd.workers.dev";
+    const API_KEY = "simplepass";
+    const POLL_INTERVAL_MS = 5000;
+
+    const stateLabel = document.getElementById("state");
+    const lastUpdatedLabel = document.getElementById("lastUpdated");
+    const toggleLabel = document.getElementById("toggleState");
+    const toggleLastUpdatedLabel = document.getElementById("toggleLastUpdated");
+    const statusLabel = document.getElementById("status");
+
+    let previousState = null;
+    let previousToggle = null;
+
+    async function refreshState() {
+      try {
+        const cacheBuster = `key=${encodeURIComponent(API_KEY)}&t=${Date.now()}`;
+        const [statusRes, toggleRes] = await Promise.all([
+          fetch(`${WORKER_URL}/status?${cacheBuster}`, { cache: "no-store" }),
+          fetch(`${WORKER_URL}/toggle-status?${cacheBuster}`, { cache: "no-store" })
+        ]);
+
+        if (!statusRes.ok || !toggleRes.ok) {
+          throw new Error(`HTTP ${!statusRes.ok ? statusRes.status : toggleRes.status}`);
+        }
+
+        const state = (await statusRes.text()).trim() || "Unknown";
+        const toggle = (await toggleRes.text()).trim() || "Unknown";
+        const now = new Date().toLocaleTimeString();
+
+        stateLabel.textContent = state;
+        toggleLabel.textContent = toggle;
+        toggleLabel.classList.toggle("on", toggle === "ON");
+        toggleLabel.classList.toggle("off", toggle === "OFF");
+
+        if (state !== previousState) {
+          lastUpdatedLabel.textContent = `State last changed: ${now}`;
+          previousState = state;
+        }
+
+        if (toggle !== previousToggle) {
+          toggleLastUpdatedLabel.textContent = `Toggle last changed: ${now}`;
+          previousToggle = toggle;
+        }
+
+        statusLabel.textContent = `Updated: ${now}`;
+      } catch (error) {
+        statusLabel.textContent = `Could not read state: ${error.message}`;
+      }
+    }
+
+    refreshState();
+    setInterval(refreshState, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
