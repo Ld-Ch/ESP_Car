@@ -10,9 +10,11 @@ Add screenshots of the page to the `screenshots/` folder, using these filenames,
 ### Desktop
 
 v0.5(newest):
+
 ![Vehicle controller on desktop](screenshots-v0.5/controller-desktop.png)
 
 v0(legacy-version):
+
 ![Vehicle controller on desktop](screenshots/controller-desktop.png)
 
 ### Mobile
