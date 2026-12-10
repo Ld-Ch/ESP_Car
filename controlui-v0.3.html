@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10151d" />
+  <title>Car Control</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10151d;
+      --panel: #19212c;
+      --panel-light: #222d3b;
+      --border: #303c4b;
+      --text: #f4f7fb;
+      --muted: #9ba9b9;
+      --blue: #3478f6;
+      --amber: #e99b27;
+      --red: #e34e5d;
+      --green: #38b982;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+      background:
+        radial-gradient(ellipse at top, #1c2a3c 0%, transparent 48%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .app {
+      width: min(100%, 720px);
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.6rem, 5vw, 2.2rem);
+      letter-spacing: -0.04em;
+    }
+
+    .connection {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #18212b;
+      color: var(--muted);
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .connection::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #8391a2;
+    }
+
+    .connection.online::before { background: var(--green); }
+    .connection.offline::before { background: var(--red); }
+
+    .status-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 18px;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(135deg, #1b2634, #17202a);
+    }
+
+    .status-label {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .status-value {
+      display: block;
+      margin-top: 3px;
+      font-size: 1.1rem;
+      font-weight: 750;
+    }
+
+    .status-message {
+      max-width: 50%;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: right;
+    }
+
+    .section {
+      margin-top: 18px;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgb(25 33 44 / 94%);
+      box-shadow: 0 12px 32px rgb(0 0 0 / 16%);
+    }
+
+    .section-heading {
+      margin: 0 0 4px;
+      font-size: 1.05rem;
+    }
+
+    .section-note {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .car-layout {
+      display: grid;
+      grid-template-columns: minmax(105px, 1fr) minmax(120px, 1.15fr) minmax(105px, 1fr);
+      align-items: center;
+      gap: 8px;
+      max-width: 550px;
+      margin: 0 auto;
+    }
+
+    .corner-stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .corner-control {
+      min-height: 92px;
+      padding: 12px 8px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel-light);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    .corner-control:hover { transform: translateY(-2px); }
+    .corner-control:active { transform: translateY(0); }
+
+    .corner-control.active {
+      border-color: #75a5ff;
+      background: #1d4d91;
+      box-shadow: 0 0 0 2px rgb(52 120 246 / 20%);
+    }
+
+    .corner-icon {
+      display: block;
+      margin-bottom: 6px;
+      color: #ffd27a;
+      font-size: 1.35rem;
+    }
+
+    .corner-name {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 750;
+      line-height: 1.2;
+    }
+
+    .corner-code {
+      display: block;
+      margin-top: 4px;
+      color: #c3cedb;
+      font-size: 0.72rem;
+    }
+
+    .car-figure {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    .car-svg {
+      width: min(100%, 150px);
+      height: auto;
+      filter: drop-shadow(0 10px 12px rgb(0 0 0 / 30%));
+    }
+
+    .car-lights {
+      transition: opacity 150ms ease;
+      opacity: 0.28;
+    }
+
+    .car-lights.on { opacity: 1; }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .quick-button {
+      min-height: 78px;
+      padding: 12px 8px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel-light);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+
+    .quick-button:hover { transform: translateY(-2px); }
+    .quick-button:active { transform: translateY(0); }
+
+    .quick-button.active {
+      border-color: #75a5ff;
+      background: #1d4d91;
+    }
+
+    .quick-button.hazards.active {
+      border-color: #f4bc59;
+      background: #75480e;
+    }
+
+    .quick-button.horn.active {
+      border-color: #ff7c86;
+      background: #762c35;
+    }
+
+    .quick-icon {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 1.35rem;
+    }
+
+    .quick-name {
+      display: block;
+      font-size: 0.83rem;
+      font-weight: 750;
+    }
+
+    .utility-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .utility-button {
+      min-height: 52px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .utility-button:hover { background: var(--panel-light); }
+
+    button:focus-visible {
+      outline: 3px solid #9fc1ff;
+      outline-offset: 3px;
+    }
+
+    .footnote {
+      margin: 14px 2px 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 420px) {
+      body { padding-inline: 12px; }
+      .section { padding: 14px; }
+      .car-layout { grid-template-columns: minmax(90px, 1fr) minmax(96px, 1fr) minmax(90px, 1fr); gap: 5px; }
+      .corner-control { min-height: 82px; padding: 9px 5px; }
+      .corner-name { font-size: 0.72rem; }
+      .corner-code { font-size: 0.68rem; }
+      .status-message { font-size: 0.78rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+    body {
+      isolation: isolate;
+      background: #10151d; /* replaces the existing body background */
+    }
+
+    .highway-bg {
+      position: fixed;
+      z-index: -1;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, #10151d 0%, transparent 22%, transparent 78%, #10151d 100%),
+        #111820;
+    }
+
+    .highway-road {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: min(570px, 92vw);
+      transform: translateX(-50%);
+      overflow: hidden;
+      border-left: 7px solid rgb(195 205 216 / 24%);
+      border-right: 7px solid rgb(195 205 216 / 24%);
+      background: linear-gradient(90deg, #242d36, #303943 50%, #242d36);
+      box-shadow: 0 0 90px rgb(0 0 0 / 32%);
+    }
+
+    .highway-road::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(
+          90deg,
+          transparent 33.05%,
+          rgb(238 243 248 / 55%) 33.2%,
+          rgb(238 243 248 / 55%) 33.45%,
+          transparent 33.6%,
+          transparent 66.4%,
+          rgb(238 243 248 / 55%) 66.55%,
+          rgb(238 243 248 / 55%) 66.8%,
+          transparent 66.95%
+        );
+      opacity: 0.55;
+    }
+
+    .highway-road::after {
+      content: "";
+      position: absolute;
+      inset: -120px 0 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0 48px,
+        rgb(241 245 249 / 72%) 48px 88px,
+        transparent 88px 152px
+      );
+      /* Two dashed dividers, one at each lane boundary */
+      mask-image: linear-gradient(
+        90deg,
+        transparent 0 32.8%,
+        #000 33% 33.6%,
+        transparent 33.8% 66.2%,
+        #000 66.4% 67%,
+        transparent 67.2% 100%
+      );
+      animation: highway-scroll 1.4s linear infinite;
+    }
+
+    @keyframes highway-scroll {
+      to { transform: translateY(152px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .highway-road::after { animation: none; }
+    }
+
+  </style>
+</head>
+
+<body>
+    <div class="highway-bg" aria-hidden="true">
+      <div class="highway-road"></div>
+    </div>
+  <main class="app">
+    <header>
+      <div>
+        <p class="eyebrow">Vehicle dashboard</p>
+        <h1>Car controls</h1>
+      </div>
+      <div class="connection" id="connection">Connecting</div>
+    </header>
+
+    <section class="status-card" aria-label="Current vehicle state">
+      <div>
+        <span class="status-label">Current control</span>
+        <span class="status-value" id="currentState">Loading…</span>
+      </div>
+      <div class="status-message" id="statusMsg" role="status" aria-live="polite">
+        Checking Connection…
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-heading">Corner lights</h2>
+      <p class="section-note">Choose a corner to control its light.</p>
+
+      <div class="car-layout">
+        <div class="corner-stack">
+          <button class="corner-control" data-state="L1" aria-pressed="false">
+            <span class="corner-icon" aria-hidden="true">✦</span>
+            <span class="corner-name">Front left</span>
+            <span class="corner-code">Light · L1</span>
+          </button>
+          <button class="corner-control" data-state="L3" aria-pressed="false">
+            <span class="corner-icon" aria-hidden="true">✦</span>
+            <span class="corner-name">Rear left</span>
+            <span class="corner-code">Light · L3</span>
+          </button>
+        </div>
+
+        <div class="car-figure">
+          <span>FRONT</span>
+
+          <svg class="car-svg" viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg"
+               role="img" aria-label="Top-down view of a car">
+            <rect x="5"  y="30"  width="15" height="40" rx="5" fill="#16181b"/>
+            <rect x="80" y="30"  width="15" height="40" rx="5" fill="#16181b"/>
+            <rect x="5"  y="134" width="15" height="40" rx="5" fill="#16181b"/>
+            <rect x="80" y="134" width="15" height="40" rx="5" fill="#16181b"/>
+
+            <path d="M50 3 Q15 3 12 30 L10 165 Q10 196 50 197 Q90 196 90 165 L88 30 Q85 3 50 3"
+                  fill="#f4f4f4" stroke="#c9cdd2" stroke-width="2"/>
+            <path d="M23 57 Q50 43 77 57 L71 83 Q50 77 29 83Z" fill="#303a43"/>
+            <path d="M28 130 L72 130 79 158 Q50 170 21 158Z" fill="#343c45"/>
+            <path d="M22 87 L18 127 26 120 28 89Z M78 87 L82 127 74 120 72 89Z" fill="#4b5159"/>
+            <rect x="29" y="86" width="42" height="42" rx="6" fill="#e2e5e8" stroke="#d0d4d8"/>
+            <path d="M19 23 L34 12 31 24 17 32Z" fill="#e0e0e0" stroke="#999"/>
+            <path d="M81 23 L66 12 69 24 83 32Z" fill="#e0e0e0" stroke="#999"/>
+            <path d="M16 173 L31 183 32 190 19 183Z" fill="#c0c0c0"/>
+            <path d="M84 173 L69 183 68 190 81 183Z" fill="#c0c0c0"/>
+            <rect x="3"  y="71" width="13" height="6" rx="3" fill="#ddd"/>
+            <rect x="84" y="71" width="13" height="6" rx="3" fill="#ddd"/>
+
+            <!-- Live-feedback markers: front left, front right, rear left, rear right -->
+            <circle id="light-front-left"  class="car-lights" cx="15" cy="24"  r="5" fill="#ffd166"/>
+            <circle id="light-front-right" class="car-lights" cx="85" cy="24"  r="5" fill="#ffd166"/>
+            <circle id="light-rear-left"   class="car-lights" cx="15" cy="179" r="5" fill="#ff717c"/>
+            <circle id="light-rear-right"  class="car-lights" cx="85" cy="179" r="5" fill="#ff717c"/>
+          </svg>
+
+          <span>REAR</span>
+        </div>
+
+        <div class="corner-stack">
+          <button class="corner-control" data-state="L2" aria-pressed="false">
+            <span class="corner-icon" aria-hidden="true">✦</span>
+            <span class="corner-name">Front right</span>
+            <span class="corner-code">Light · L2</span>
+          </button>
+          <button class="corner-control" data-state="L4" aria-pressed="false">
+            <span class="corner-icon" aria-hidden="true">✦</span>
+            <span class="corner-name">Rear right</span>
+            <span class="corner-code">Light · L4</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-heading">Signals & horn</h2>
+      <p class="section-note">Select a command. The selected command replaces the previous one.</p>
+
+      <div class="quick-grid">
+        <button class="quick-button" data-state="L5" aria-pressed="false">
+          <span class="quick-icon" aria-hidden="true">⬅</span>
+          <span class="quick-name">Left blinker</span>
+        </button>
+        <button class="quick-button hazards" data-state="F2" aria-pressed="false">
+          <span class="quick-icon" aria-hidden="true">⚠</span>
+          <span class="quick-name">Hazards</span>
+        </button>
+        <button class="quick-button" data-state="L6" aria-pressed="false">
+          <span class="quick-icon" aria-hidden="true">➡</span>
+          <span class="quick-name">Right blinker</span>
+        </button>
+      </div>
+
+      <div class="utility-row">
+        <button class="utility-button horn" data-state="F1" aria-pressed="false">
+          🔊 &nbsp; Horn
+        </button>
+        <button class="utility-button" data-state="OFF" aria-pressed="false">
+          ⏻ &nbsp; All off
+        </button>
+      </div>
+
+      <p class="footnote">
+        Buttons send commands to the device; they are not independent on/off switches.
+        The displayed active state reflects the last state reported by the device.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const WORKER_URL = "https://esp-car.anhenikk-a-cloudflare-9bd.workers.dev";
+    const API_KEY = "simplepass";
+
+    const LABELS = {
+      OFF: "All off",
+      L1: "Front-left light",
+      L2: "Front-right light",
+      L3: "Rear-left light",
+      L4: "Rear-right light",
+      L5: "Left blinker",
+      L6: "Right blinker",
+      F1: "Horn",
+      F2: "Hazards"
+    };
+
+    const connection = document.getElementById("connection");
+    const currentState = document.getElementById("currentState");
+    const statusMsg = document.getElementById("statusMsg");
+    const buttons = document.querySelectorAll("[data-state]");
+
+    const lightIdsByState = {
+      L1: "light-front-left",
+      L2: "light-front-right",
+      L3: "light-rear-left",
+      L4: "light-rear-right"
+    };
+
+    buttons.forEach(button => {
+      button.addEventListener("click", () => sendCommand(button.dataset.state));
+    });
+
+    function updateUI(state) {
+      const knownState = Object.prototype.hasOwnProperty.call(LABELS, state);
+      currentState.textContent = knownState ? LABELS[state] : state;
+
+      buttons.forEach(button => {
+        const active = button.dataset.state === state;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+
+      document.querySelectorAll(".car-lights").forEach(light => {
+        light.classList.remove("on");
+      });
+
+      if (lightIdsByState[state]) {
+        document.getElementById(lightIdsByState[state]).classList.add("on");
+      }
+
+      if (state === "F2") {
+        Object.values(lightIdsByState).forEach(id => {
+          document.getElementById(id).classList.add("on");
+        });
+      }
+    }
+
+    function setConnection(isOnline) {
+      connection.textContent = isOnline ? "Service Connected" : "Service Disconnecteds";
+      connection.classList.toggle("online", isOnline);
+      connection.classList.toggle("offline", !isOnline);
+    }
+
+    async function sendCommand(state) {
+      statusMsg.textContent = `Sending ${LABELS[state]}…`;
+
+      try {
+        const url = new URL(`${WORKER_URL}/set`);
+        url.searchParams.set("key", API_KEY);
+        url.searchParams.set("state", state);
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          setConnection(false);
+          statusMsg.textContent = `Command failed (${response.status})`;
+          return;
+        }
+
+        setConnection(true);
+        updateUI(state);
+        statusMsg.textContent = `${LABELS[state]} command sent`;
+      } catch {
+        setConnection(false);
+        statusMsg.textContent = "Could not reach the device";
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const url = new URL(`${WORKER_URL}/status`);
+        url.searchParams.set("key", API_KEY);
+
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error("Status request failed");
+
+        const state = (await response.text()).trim();
+        setConnection(true);
+
+        // Update the interface only when the reported state changes.
+        if (currentState.textContent !== (LABELS[state] || state)) {
+          updateUI(state);
+          statusMsg.textContent = "Status updated from device";
+        }
+      } catch {
+        setConnection(false);
+        statusMsg.textContent = "Could not reach the device";
+      }
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 2000);
+  </script>
+</body>
+</html>
+
+
+

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🚗 ESP 車輛控制</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+      background: #121212;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px 20px;
+      min-height: 100vh;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+      animation: fadeIn 0.6s ease;
+    }
+
+    .header h1 {
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 8px 20px;
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 10px;
+    }
+
+    #statusMsg {
+      color: #94a3b8;
+      font-size: 13px;
+      min-height: 18px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===== Road ===== */
+    .road-container {
+      position: relative;
+      animation: slideUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(60px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .road {
+      position: relative;
+      width: 380px;
+      height: 560px;
+      margin: 0 auto;
+      background: #505357;
+      border-left: 16px solid #a4a7aa;
+      border-right: 16px solid #a4a7aa;
+      overflow: visible;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    }
+
+    .road-inner {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: 12px;
+    }
+
+    .edges {
+      position: absolute;
+      inset: 0 12px;
+      border-left: 5px solid #eee;
+      border-right: 5px solid #eee;
+    }
+
+    .lines {
+      position: absolute;
+      top: -125px; bottom: 0; left: 50%;
+      width: 6px;
+      transform: translateX(-50%);
+      background: repeating-linear-gradient(
+        to bottom,
+        #f5f5f5 0px, #f5f5f5 60px,
+        transparent 60px, transparent 125px
+      );
+      animation: road 1.2s linear infinite;
+    }
+
+    @keyframes road {
+      from { transform: translate(-50%, 0); }
+      to { transform: translate(-50%, 125px); }
+    }
+
+    /* ===== Car wrap & interactive zones ===== */
+    .car-wrap {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      width: 140px; height: 280px;
+    }
+
+    .car {
+      position: absolute;
+      width: 100%; height: 100%;
+      left: 0; top: 0;
+      filter: drop-shadow(5px 7px 8px #0008);
+    }
+
+    /* Clickable zones - invisible overlays on car parts */
+    .click-zone {
+      position: absolute;
+      cursor: pointer;
+      transition: all 0.3s;
+      z-index: 20;
+    }
+
+    .click-zone:hover {
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(4px);
+    }
+
+    /* Zone positions mapped to car SVG coordinates (viewBox 0 0 100 200) */
+    .zone-l1 { left: 5%; top: 3%; width: 35%; height: 18%; border-radius: 8px 0 0 8px; }
+    .zone-l2 { right: 5%; top: 3%; width: 35%; height: 18%; border-radius: 0 8px 8px 0; }
+    .zone-l3 { left: 5%; bottom: 3%; width: 35%; height: 18%; border-radius: 8px 0 0 8px; }
+    .zone-l4 { right: 5%; bottom: 3%; width: 35%; height: 18%; border-radius: 0 8px 8px 0; }
+    .zone-l5 { left: 0%; top: 20%; width: 20%; height: 60%; border-radius: 8px 0 0 8px; }
+    .zone-l6 { right: 0%; top: 20%; width: 20%; height: 60%; border-radius: 0 8px 8px 0; }
+    .zone-f2 { left: 30%; top: 15%; width: 40%; height: 20%; border-radius: 8px; }
+    .zone-off { left: 30%; bottom: 15%; width: 40%; height: 20%; border-radius: 8px; }
+
+    /* Tooltip on hover */
+    .click-zone::after {
+      content: attr(data-label);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      z-index: 30;
+    }
+
+    .click-zone:hover::after {
+      opacity: 1;
+    }
+
+    .light-label {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      color: #888;
+      background: rgba(0,0,0,0.85);
+      border: 1px solid #555;
+      border-radius: 6px;
+      padding: 4px 8px;
+      line-height: 1.4;
+      text-align: center;
+      white-space: nowrap;
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .label-l1 { right: calc(100% + 8px); top: 10px; }
+    .label-l2 { left:  calc(100% + 8px); top: 10px; }
+    .label-l3 { right: calc(100% + 8px); bottom: 10px; }
+    .label-l4 { left:  calc(100% + 8px); bottom: 10px; }
+    .label-l5 { left: 50%; transform: translateX(-50%); top: -28px; }
+    .label-l6 { left: 50%; transform: translateX(-50%); bottom: -28px; }
+
+    .label-l1.on, .label-l2.on {
+      color: #ffee55;
+      border-color: #ffdd00;
+      background: rgba(255,220,0,0.3);
+      box-shadow: 0 0 12px rgba(255,220,0,0.6);
+    }
+    .label-l3.on {
+      color: #ff7777;
+      border-color: #ff3333;
+      background: rgba(255,50,50,0.3);
+      box-shadow: 0 0 12px rgba(255,50,50,0.6);
+    }
+    .label-l4.on {
+      color: #dddddd;
+      border-color: #bbbbbb;
+      background: rgba(220,220,220,0.3);
+      box-shadow: 0 0 12px rgba(220,220,220,0.6);
+    }
+    .label-l5.on, .label-l6.on {
+      color: #ff9933;
+      border-color: #ff6600;
+      background: rgba(255,120,0,0.3);
+      box-shadow: 0 0 12px rgba(255,120,0,0.6);
+    }
+
+    /* SVG light states */
+    #light-l1, #light-l2, #light-l3, #light-l4, .turn { transition: fill 0.3s; }
+    #light-l1.active { fill: #ffff88; filter: drop-shadow(0 0 8px #ffff00); }
+    #light-l2.active { fill: #ffee77; filter: drop-shadow(0 0 8px #ffcc00); }
+    #light-l3.active { fill: #ff4444; filter: drop-shadow(0 0 8px #ff0000); }
+    #light-l4.active { fill: #eeeeee; filter: drop-shadow(0 0 8px #cccccc); }
+
+    .turn-left.active, .turn-right.active {
+      animation: blink 0.8s steps(1, end) infinite;
+    }
+
+    @keyframes blink {
+      0%, 49%  { fill: #ffa020; filter: drop-shadow(0 0 10px #ff8800); }
+      50%, 100% { fill: #b96a10; filter: drop-shadow(0 0 0 transparent); }
+    }
+
+    /* Responsive */
+    @media (max-width: 500px) {
+      .road { width: 300px; height: 440px; }
+      .car-wrap { width: 110px; height: 220px; }
+      .header h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🚗 ESP 車輛控制</h1>
+    <div class="badge">當前狀態: <span id="currentState">Loading...</span></div>
+    <p id="statusMsg"></p>
+  </div>
+
+  <div class="road-container">
+    <div class="road">
+      <div class="road-inner">
+        <div class="edges"></div>
+        <div class="lines"></div>
+      </div>
+
+      <div class="car-wrap">
+        <!-- Clickable zones overlay -->
+        <div class="click-zone zone-l1" data-label="遠燈 L1" onclick="sendCommand('L1')"></div>
+        <div class="click-zone zone-l2" data-label="近燈 L2" onclick="sendCommand('L2')"></div>
+        <div class="click-zone zone-l3" data-label="煞車燈 L3" onclick="sendCommand('L3')"></div>
+        <div class="click-zone zone-l4" data-label="倒車燈 L4" onclick="sendCommand('L4')"></div>
+        <div class="click-zone zone-l5" data-label="左轉燈 L5" onclick="sendCommand('L5')"></div>
+        <div class="click-zone zone-l6" data-label="右轉燈 L6" onclick="sendCommand('L6')"></div>
+        <div class="click-zone zone-f2" data-label="雙黃燈 F2" onclick="sendCommand('F2')"></div>
+        <div class="click-zone zone-off" data-label="關閉 OFF" onclick="sendCommand('OFF')"></div>
+
+        <!-- Light labels -->
+        <div class="light-label label-l1" id="label-l1">遠燈</div>
+        <div class="light-label label-l2" id="label-l2">近燈</div>
+        <div class="light-label label-l3" id="label-l3">煞車燈</div>
+        <div class="light-label label-l4" id="label-l4">倒車燈</div>
+        <div class="light-label label-l5" id="label-l5">左轉燈</div>
+        <div class="light-label label-l6" id="label-l6">右轉燈</div>
+
+        <!-- Car SVG -->
+        <svg class="car" id="car" viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg">
+          <rect x="5"  y="30"  width="15" height="40" rx="5" fill="#16181b"/>
+          <rect x="80" y="30"  width="15" height="40" rx="5" fill="#16181b"/>
+          <rect x="5"  y="134" width="15" height="40" rx="5" fill="#16181b"/>
+          <rect x="80" y="134" width="15" height="40" rx="5" fill="#16181b"/>
+          <path d="M50 3 Q15 3 12 30 L10 165 Q10 196 50 197 Q90 196 90 165 L88 30 Q85 3 50 3" fill="#f4f4f4" stroke="#c9cdd2" stroke-width="2"/>
+          <path d="M23 57 Q50 43 77 57 L71 83 Q50 77 29 83Z" fill="#303a43"/>
+          <path d="M28 130 L72 130 79 158 Q50 170 21 158Z" fill="#343c45"/>
+          <path d="M22 87 L18 127 26 120 28 89Z M78 87 L82 127 74 120 72 89Z" fill="#4b5159"/>
+          <rect x="29" y="86" width="42" height="42" rx="6" fill="#e2e5e8" stroke="#d0d4d8"/>
+          <path id="light-l1" d="M19 23 L34 12 31 24 17 32Z" fill="#e0e0e0" stroke="#999"/>
+          <path id="light-l2" d="M81 23 L66 12 69 24 83 32Z" fill="#e0e0e0" stroke="#999"/>
+          <path id="light-l3" d="M16 173 L31 183 32 190 19 183Z" fill="#c0c0c0"/>
+          <path id="light-l4" d="M84 173 L69 183 68 190 81 183Z" fill="#c0c0c0"/>
+          <g id="light-l5" class="turn turn-left">
+            <path d="M13 30 L8 40 12 44 16 34Z" fill="#b96a10"/>
+            <path d="M14 170 L9 160 13 156 17 166Z" fill="#b96a10"/>
+          </g>
+          <g id="light-l6" class="turn turn-right">
+            <path d="M87 30 L92 40 88 44 84 34Z" fill="#b96a10"/>
+            <path d="M86 170 L91 160 87 156 83 166Z" fill="#b96a10"/>
+          </g>
+          <rect x="3"  y="71" width="13" height="6" rx="3" fill="#ddd"/>
+          <rect x="84" y="71" width="13" height="6" rx="3" fill="#ddd"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WORKER_URL = "https://esp-car.anhenikk-a-cloudflare-9bd.workers.dev";
+    const API_KEY = "simplepass";
+
+    const msg = document.getElementById("statusMsg");
+    const currentLabel = document.getElementById("currentState");
+
+    function updateUI(activeState) {
+      currentLabel.innerText = activeState;
+
+      // Reset all 6 lights
+      ["l1","l2","l3","l4","l5","l6"].forEach(id => {
+        document.getElementById("light-" + id).classList.remove("active");
+        document.getElementById("label-" + id).classList.remove("on");
+      });
+
+      // Light up the matching corner
+      const lightMap = {
+        L1:"l1", L2:"l2", L3:"l3", L4:"l4",
+        L5:"l5", L6:"l6", F2:["l5","l6"]
+      };
+
+      if (lightMap[activeState]) {
+        const ids = Array.isArray(lightMap[activeState])
+          ? lightMap[activeState]
+          : [lightMap[activeState]];
+        ids.forEach(id => {
+          document.getElementById("light-" + id).classList.add("active");
+          document.getElementById("label-" + id).classList.add("on");
+        });
+      }
+    }
+
+    async function sendCommand(val) {
+      msg.innerText = `傳送中...`;
+      updateUI(val);
+      try {
+        const res = await fetch(`${WORKER_URL}/set?key=${API_KEY}&state=${encodeURIComponent(val)}`);
+        msg.innerText = res.ok ? `✓ ${val}` : `錯誤 ${res.status}`;
+      } catch (err) {
+        msg.innerText = "網路錯誤";
+      }
+    }
+
+    async function loadInitialState() {
+      try {
+        const res = await fetch(`${WORKER_URL}/status?key=${API_KEY}`);
+        if (res.ok) {
+          const state = await res.text();
+          updateUI(state.trim());
+        }
+      } catch (err) {
+        currentLabel.innerText = "Offline";
+      }
+    }
+
+    loadInitialState();
+  </script>
+</body>
+</html>
+
+
+
